@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<title>美股高科技七维预警雷达</title>
+<style>
+  :root {
+    --bg: #0b0f17; --card: #131a26; --card2: #192233; --border: #253147;
+    --fg: #edf2f7; --muted: #8b9bb4;
+    --red: #ff5b6e; --red-bg: rgba(255,91,110,0.14);
+    --amber: #f5b942; --amber-bg: rgba(245,185,66,0.14);
+    --green: #2dd48f; --green-bg: rgba(45,212,143,0.14);
+    --blue: #5aa9ff;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f4f6fa; --card: #ffffff; --card2: #f1f5f9; --border: #e2e8f0;
+      --fg: #0f172a; --muted: #64748b;
+      --red: #dc2626; --red-bg: #fef2f2;
+      --amber: #d97706; --amber-bg: #fffbeb;
+      --green: #059669; --green-bg: #ecfdf5;
+      --blue: #2563eb;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 14px; line-height: 1.5; padding: 14px 12px 40px; }
+  .app { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+  .mono { font-family: var(--mono); }
+  header { display: flex; justify-content: space-between; align-items: flex-end; padding: 4px 2px; }
+  header h1 { font-size: 18px; font-weight: 800; letter-spacing: -0.3px; }
+  .ts { font-size: 11px; color: var(--muted); text-align: right; }
+  .banner { border-radius: 14px; padding: 13px 14px; border: 1px solid var(--border); background: var(--card); }
+  .banner.red { border-color: var(--red); background: var(--red-bg); }
+  .banner.amber { border-color: var(--amber); background: var(--amber-bg); }
+  .banner.green { border-color: var(--green); background: var(--green-bg); }
+  .macro-nums { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
+  .m-box { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 8px 6px; text-align: center; }
+  .m-k { font-size: 10.5px; color: var(--muted); }
+  .m-v { font-size: 14px; font-weight: 800; margin-top: 2px; }
+  .banner p { font-size: 12.5px; font-weight: 600; }
+  .sec { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 13px 14px; }
+  .sec-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .sec-h h2 { font-size: 14.5px; font-weight: 800; }
+  .sec-h span { font-size: 11px; color: var(--muted); }
+  .brief-ul { padding-left: 16px; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; }
+  .astra-box { margin-top: 10px; background: var(--card2); border-left: 3px solid var(--blue); padding: 9px 10px; border-radius: 8px; font-size: 12px; color: var(--fg); }
+  .tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+  .tab { border: 1px solid var(--border); background: var(--card); color: var(--muted); padding: 6px 11px; border-radius: 999px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+  .tab.active { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+  .cards { display: flex; flex-direction: column; gap: 9px; }
+  .scard { background: var(--card); border: 1px solid var(--border); border-radius: 13px; padding: 12px 13px; display: flex; flex-direction: column; gap: 7px; }
+  .scard[data-tier="red"] { border-left: 3.5px solid var(--red); }
+  .scard[data-tier="green"] { border-left: 3.5px solid var(--green); }
+  .scard[data-tier="amber"] { border-left: 3.5px solid var(--amber); }
+  .scard-top { display: flex; justify-content: space-between; align-items: baseline; }
+  .s-sym { font-family: var(--mono); font-size: 16px; font-weight: 800; }
+  .s-cn { font-size: 12px; color: var(--muted); margin-left: 5px; }
+  .s-price-col { text-align: right; }
+  .s-price { font-size: 15.5px; font-weight: 800; display: block; }
+  .s-chg { font-size: 11px; color: var(--muted); }
+  .pos { color: var(--green); }
+  .neg { color: var(--red); }
+  .scard-mid { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; }
+  .pill { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+  .pill.red { background: var(--red-bg); color: var(--red); border: 1px solid var(--red); }
+  .pill.green { background: var(--green-bg); color: var(--green); border: 1px solid var(--green); }
+  .pill.amber { background: var(--amber-bg); color: var(--amber); border: 1px solid var(--amber); }
+  .pill.neutral { background: var(--card2); color: var(--muted); border: 1px solid var(--border); }
+  .lvl { font-size: 11.5px; }
+  .up { color: var(--green); }
+  .dn { color: var(--red); }
+  .s-note { font-size: 12.5px; }
+  .s-meta { font-size: 11.5px; color: var(--muted); }
+  .vp-warn { font-size: 11.5px; color: var(--amber); background: var(--amber-bg); padding: 4px 8px; border-radius: 6px; }
+  .chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+  .chip { background: var(--card2); border-radius: 9px; padding: 7px 8px; }
+  .chip-top { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); }
+  .chip-val { font-size: 12px; font-weight: 700; margin-top: 3px; }
+  .chip-val small { display: block; font-size: 10px; font-weight: 600; }
+  .ev-list { display: flex; flex-direction: column; gap: 8px; }
+  .ev-item { background: var(--card2); border-radius: 10px; padding: 9px 10px; border-left: 3px solid var(--amber); }
+  .ev-item.red { border-left-color: var(--red); }
+  .ev-head { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+  .ev-title { font-size: 12.5px; font-weight: 700; margin-bottom: 2px; }
+  .ev-act { font-size: 11.5px; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  th, td { padding: 6px 4px; text-align: left; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; }
+  footer { text-align: center; font-size: 11px; color: var(--muted); padding-top: 8px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div>
+      <h1>⚡ 高科技七维预警雷达</h1>
+      <div style="font-size:11.5px;color:var(--muted)">面向 2026-12-28 (周一) 美股开盘 · 双模型联审</div>
+    </div>
+    <div class="ts mono">更新于<br>2026-12-28 00:05 (北京时间)</div>
+  </header>
+
+  <section class="banner amber">
+    <div class="macro-nums">
+      <div class="m-box"><div class="m-k">10Y美债</div><div class="m-v mono ">5.03%</div></div>
+      <div class="m-box"><div class="m-k">恐慌VIX</div><div class="m-v mono ">14.82</div></div>
+      <div class="m-box"><div class="m-k">纳指QQQ</div><div class="m-v mono">$680.84</div></div>
+      <div class="m-box"><div class="m-k">半导体</div><div class="m-v mono">$141.76</div></div>
+    </div>
+    <p>🟡 宏观黄灯警惕：10Y美债 5.03% 距单触发红线 5.15% 仅差 0.12%，信用债/油价/美元暂稳，重点盯韩国 EWY 与泛林 LRCX（存储链仍弱）。</p>
+  </section>
+
+  <section class="sec">
+    <div class="sec-h"><h2>🧠 今日双模型核心结论</h2><span>Gemini + GPT-6.3 Astra</span></div>
+    <ul class="brief-ul"><li>🔴 防大跌 #1 ANT ($157.05)：20日暴涨 +89.7% 严重过热，1/5 马上再解禁 3.03 亿股，严禁追高。</li><li>🔴 防大跌 #2 SNDK 闪迪 ($87.46)：周期供需逼近下行临界，尾盘 1h 砸盘 -1.9%，严禁左侧抄底。</li><li>🔴 防大跌 #3 TQQQ ($54.49)：触发价涨量缩背离(0.72x) + 3倍高息损耗，严禁追多。</li><li>🟢 重点盯 #1 SPCX ($155.15)：12/8 解禁已消化、近5日真放量(1.26x)，放量站稳 $159.90 才右侧跟进。</li><li>🟡 重点盯 #2 MU ($760.19)：87%毛利+$190亿回购厚底，观察回踩 $744.08 (20日线) 企稳机会。</li></ul>
+    <div class="astra-box"><b>🛡️ 红军主审：</b>GPT-6.3 Astra 独立复核：全池除 SPCX 突破与 MU 回踩 20 日线外，其余一律观望不动；TSLA 432 倍高估值且 1/2 迎交付量大考，不提前买；10Y美债 ≥5.15% 或 VIX ≥22 任一触发立刻降杠杆。</div>
+  </section>
+
+  <div class="tabs" id="tabs">
+    <button class="tab active" data-f="all">全部 11 只</button>
+    <button class="tab" data-f="red">🔴 防大跌/禁追</button>
+    <button class="tab" data-f="focus">🟢 重点盯机会</button>
+    <button class="tab" data-f="neutral">⚪ 观望不动</button>
+  </div>
+
+  <section class="cards" id="cards">
+    
+        <article class="scard" data-tier="green">
+          <div class="scard-top">
+            <div>
+              <span class="s-sym">SPCX</span>
+              <span class="s-cn">SpaceX</span>
+            </div>
+            <div class="s-price-col">
+              <span class="s-price mono">$155.15</span>
+              <span class="s-chg mono"><b class="pos">1日 +0.1%</b> · <b class="pos">20日 +21.7%</b></span>
+            </div>
+          </div>
+          <div class="scard-mid">
+            <span class="pill green">重点盯·突破</span>
+            <span class="lvl mono"><b class="up">▲ $159.90</b> &nbsp;|&nbsp; <b class="dn">▼ $143.35</b></span>
+          </div>
+          <p class="s-note">全池唯一真放量逼近20日新高，站稳$159.9再看</p>
+          <div class="s-meta">📊 叙事与商业化加速期（Starlink强盈利+Cybercab/Optimus试产，但估值高度依赖预期与政策）</div>
+          <div class="s-meta mono">🧭 5日主力成本 $153.16 (+1.3%)</div>
+          
+        </article>
+        <article class="scard" data-tier="amber">
+          <div class="scard-top">
+            <div>
+              <span class="s-sym">MU</span>
+              <span class="s-cn">美光</span>
+            </div>
+            <div class="s-price-col">
+              <span class="s-price mono">$760.19</span>
+              <span class="s-chg mono"><b class="neg">1日 -1.4%</b> · <b class="pos">20日 +26.4%</b></span>
+            </div>
+          </div>
+          <div class="scard-mid">
+            <span class="pill amber">盯回踩企稳</span>
+            <span class="lvl mono"><b class="up">▲ $877.00</b> &nbsp;|&nbsp; <b class="dn">▼ $744.08</b></span>
+          </div>
+          <p class="s-note">87%毛利+$190亿回购托底，看$744能否企稳</p>
+          <div class="s-meta">📊 🔴 景气极值/远期定价权受挑战（近端87%毛利+售罄护盘，但2027H2-2028竞争加速）</div>
+          <div class="s-meta mono">🧭 5日主力成本 $782.28 (-2.8%)</div>
+          
+        </article>
+        <article class="scard" data-tier="red">
+          <div class="scard-top">
+            <div>
+              <span class="s-sym">ANT</span>
+              <span class="s-cn">Anthropic</span>
+            </div>
+            <div class="s-price-col">
+              <span class="s-price mono">$157.05</span>
+              <span class="s-chg mono"><b class="pos">1日 +2.7%</b> · <b class="pos">20日 +89.7%</b></span>
+            </div>
+          </div>
+          <div class="scard-mid">
+            <span class="pill red">头号防大跌</span>
+            <span class="lvl mono"><b class="up">▲ $162.00</b> &nbsp;|&nbsp; <b class="dn">▼ $145 / $140</b></span>
+          </div>
+          <p class="s-note">20日+89.7%过热，1/5再解禁3.03亿股，严禁追高</p>
+          <div class="s-meta">📊 🟠 资本开支仍强·现金流与 ROI 严审期（台积电 97% 满载涨价 vs 巨头 FCF 缺口预警）</div>
+          <div class="s-meta mono">🧭 5日主力成本 $146.20 (+7.4%)</div>
+          
+        </article>
+        <article class="scard" data-tier="red">
+          <div class="scard-top">
+            <div>
+              <span class="s-sym">SNDK</span>
+              <span class="s-cn">闪迪</span>
+            </div>
+            <div class="s-price-col">
+              <span class="s-price mono">$87.46</span>
+              <span class="s-chg mono"><b class="pos">1日 +0.2%</b> · <b class="pos">20日 +18.8%</b></span>
+            </div>
+          </div>
+          <div class="scard-mid">
+            <span class="pill red">禁抄底·防破位</span>
+            <span class="lvl mono"><b class="up">▲ $106.48</b> &nbsp;|&nbsp; <b class="dn">▼ $83.67</b></span>
+          </div>
+          <p class="s-note">周期逼近下行临界，压在5日主力成本下，勿接飞刀</p>
+          <div class="s-meta">📊 🔴 高位劈叉·下行临界（消费端已入出清，企业级涨价动能熄火，严防切入下行期）</div>
+          <div class="s-meta mono">🧭 5日主力成本 $88.21 (-0.8%)</div>
+          
+        </article>
+        <article class="scard" data-tier="red">
+          <div class="scard-top">
+            <div>
+              <span class="s-sym">TQQQ</span>
+              <span class="s-cn">纳指3倍做多</span>
+            </div>
+            <div class="s-price-col">
+              <span class="s-price mono">$54.49</span>
+              <span class="s-chg mono"><b class="pos">1日 +1.4%</b> · <b class="pos">20日 +20.8%</b></span>
+            </div>
+          </div>
+          <div class="scard-mid">
+            <span class="pill red">价涨量缩·减杠杆</span>
+            <span class="lvl mono"><b class="up">▲ $56.90</b> &nbsp;|&nbsp; <b class="dn">▼ $49.57</b></span>
+          </div>
+          <p class="s-note">量比仅0.72x + 横盘月损~3%，5年回测突破年年亏</p>
+          
+          <div class="s-meta mono">🧭 5日主力成本 $52.91 (+3.0%)</div>
+          <div class="vp-warn">⚠️ 价涨量缩背离(5日+6.2%但量比仅0.72x，防假突破回吐)</div>
+        </article>
+        <article class="scard" data-tier="neutral">
+          <div class="scard-top">
+            <div>
+              <span class="s-sym">TSLA</span>
+              <span class="s-cn">特斯拉</span>
+            </div>
+            <div class="s-price-col">
+              <span class="s-price mono">$393.52</span>
+              <span class="s-chg mono"><b class="neg">1日 -0.1%</b> · <b class="pos">20日 +3.5%</b></span>
+            </div>
+          </div>
+          <div class="scard-mid">
+            <span class="pill neutral">等1/2交付量</span>
+            <span class="lvl mono"><b class="up">▲ $430.50</b> &nbsp;|&nbsp; <b class="dn">▼ $385.50</b></span>
+          </div>
+          <p class="s-note">432倍市盈率+90分位宽波幅，1/2交付量前不赌</p>
+          <div class="s-meta">📊 叙事与商业化加速期（Starlink强盈利+Cybercab/Optimus试产，但估值高度依赖预期与政策）</div>
+          <div class="s-meta mono">🧭 5日主力成本 $391.90 (+0.4%)</div>
+          
+        </article>
+        <article class="scard" data-tier="neutral">
+          <div class="scard-top">
+            <div>
+              <span class="s-sym">GOOGL</span>
+              <span class="s-cn">谷歌</span>
+            </div>
+            <div class="s-price-col">
+              <span class="s-price mono">$292.91</span>
+              <span class="s-chg mono"><b class="pos">1日 +1.2%</b> · <b class="pos">20日 +7.3%</b></span>
+            </div>
+          </div>
+          <div class="scard-mid">
+            <span class="pill neutral">观望等回踩</span>
+            <span class="lvl mono"><b class="up">▲ $304.00</b> &nbsp;|&nbsp; <b class="dn">▼ $259.00</b></span>
+          </div>
+          <p class="s-note">云翻倍+免拆分+暗藏千亿ANT股权，回踩$282.7观察</p>
+          <div class="s-meta">📊 🟠 资本开支仍强·现金流与 ROI 严审期（台积电 97% 满载涨价 vs 巨头 FCF 缺口预警）</div>
+          
+          
+        </article>
+        <article class="scard" data-tier="neutral">
+          <div class="scard-top">
+            <div>
+              <span class="s-sym">META</span>
+              <span class="s-cn">Meta</span>
+            </div>
+            <div class="s-price-col">
+              <span class="s-price mono">$736.89</span>
+              <span class="s-chg mono"><b class="pos">1日 +0.9%</b> · <b class="pos">20日 +20.9%</b></span>
+            </div>
+          </div>
+          <div class="scard-mid">
+            <span class="pill neutral">偏热等回调</span>
+            <span class="lvl mono"><b class="up">▲ $779.20</b> &nbsp;|&nbsp; <b class="dn">▼ $671.80</b></span>
+          </div>
+          <p class="s-note">1/19分红股已暂缓，1/27财报迎烧钱大考，等回踩</p>
+          <div class="s-meta">📊 🟠 资本开支仍强·现金流与 ROI 严审期（台积电 97% 满载涨价 vs 巨头 FCF 缺口预警）</div>
+          
+          
+        </article>
+        <article class="scard" data-tier="neutral">
+          <div class="scard-top">
+            <div>
+              <span class="s-sym">AAPL</span>
+              <span class="s-cn">苹果</span>
+            </div>
+            <div class="s-price-col">
+              <span class="s-price mono">$345.67</span>
+              <span class="s-chg mono"><b class="pos">1日 +0.9%</b> · <b class="neg">20日 -2.8%</b></span>
+            </div>
+          </div>
+          <div class="scard-mid">
+            <span class="pill neutral">偏贵防补跌</span>
+            <span class="lvl mono"><b class="up">▲ $361.50</b> &nbsp;|&nbsp; <b class="dn">▼ $343 / $325</b></span>
+          </div>
+          <p class="s-note">36倍估值配5%增速 + 1/11最高法院Epic案听证</p>
+          <div class="s-meta">📊 🟠 资本开支仍强·现金流与 ROI 严审期（台积电 97% 满载涨价 vs 巨头 FCF 缺口预警）</div>
+          
+          
+        </article>
+        <article class="scard" data-tier="neutral">
+          <div class="scard-top">
+            <div>
+              <span class="s-sym">DELL</span>
+              <span class="s-cn">戴尔</span>
+            </div>
+            <div class="s-price-col">
+              <span class="s-price mono">$369.71</span>
+              <span class="s-chg mono"><b class="pos">1日 +2.5%</b> · <b class="pos">20日 +24.5%</b></span>
+            </div>
+          </div>
+          <div class="scard-mid">
+            <span class="pill neutral">量缩背离·不追</span>
+            <span class="lvl mono"><b class="up">▲ $387.50</b> &nbsp;|&nbsp; <b class="dn">▼ $340.31</b></span>
+          </div>
+          <p class="s-note">5日量比仅0.64x + 强行提价引客户抵制，暂观望</p>
+          <div class="s-meta">📊 🟠 订单爆发·上游成本现松动苗头但兑现风险仍高（$1323亿积压 vs 英伟达所有权新规与高价库存）</div>
+          <div class="s-meta mono">🧭 5日主力成本 $352.64 (+4.8%)</div>
+          <div class="vp-warn">⚠️ 价涨量缩背离(5日+5.7%但量比仅0.64x，防假突破回吐)</div>
+        </article>
+        <article class="scard" data-tier="neutral">
+          <div class="scard-top">
+            <div>
+              <span class="s-sym">INTC</span>
+              <span class="s-cn">英特尔</span>
+            </div>
+            <div class="s-price-col">
+              <span class="s-price mono">$57.07</span>
+              <span class="s-chg mono"><b class="neg">1日 -1.6%</b> · <b class="pos">20日 +4.8%</b></span>
+            </div>
+          </div>
+          <div class="scard-mid">
+            <span class="pill neutral">不赌1/5 CES</span>
+            <span class="lvl mono"><b class="up">▲ $63.92</b> &nbsp;|&nbsp; <b class="dn">▼ $49.16</b></span>
+          </div>
+          <p class="s-note">10%极窄横盘，等1/5 CES放量选出方向再看</p>
+          <div class="s-meta">📊 🟠 困境出清/工艺改善未证商业化（18A良率爬坡至70-80%，但Nova Lake外包传闻+PC乏力压制反转）</div>
+          <div class="s-meta mono">🧭 5日主力成本 $57.11 (-0.1%)</div>
+          
+        </article>
+  </section>
+
+  <section class="sec">
+    <div class="sec-h"><h2>🌍 全球宏观/地缘 &amp; 产业链传感器</h2><span>5日涨跌印证</span></div>
+    <div class="chips">
+          <div class="chip">
+            <div class="chip-top"><span>信用债</span><span class="mono">HYG</span></div>
+            <div class="chip-val mono $flat">$76.37 <small class="flat">5日 +0.7%</small></div>
+          </div>
+          <div class="chip">
+            <div class="chip-top"><span>原油</span><span class="mono">USO</span></div>
+            <div class="chip-val mono $flat">$136.02 <small class="flat">5日 +0.0%</small></div>
+          </div>
+          <div class="chip">
+            <div class="chip-top"><span>美元</span><span class="mono">UUP</span></div>
+            <div class="chip-val mono $flat">$29.68 <small class="flat">5日 -2.2%</small></div>
+          </div>
+          <div class="chip">
+            <div class="chip-top"><span>黄金</span><span class="mono">GLD</span></div>
+            <div class="chip-val mono $flat">$332.44 <small class="flat">5日 -2.0%</small></div>
+          </div>
+          <div class="chip">
+            <div class="chip-top"><span>韩国股市</span><span class="mono">EWY</span></div>
+            <div class="chip-val mono $flat">$126.69 <small class="flat">5日 -1.6%</small></div>
+          </div>
+          <div class="chip">
+            <div class="chip-top"><span>泛林设备</span><span class="mono">LRCX</span></div>
+            <div class="chip-val mono $neg">$179.05 <small class="neg">5日 -10.3%</small></div>
+          </div>
+          <div class="chip">
+            <div class="chip-top"><span>西数</span><span class="mono">WDC</span></div>
+            <div class="chip-val mono $neg">$359.77 <small class="neg">5日 -5.3%</small></div>
+          </div>
+          <div class="chip">
+            <div class="chip-top"><span>希捷</span><span class="mono">STX</span></div>
+            <div class="chip-val mono $neg">$601.03 <small class="neg">5日 -4.6%</small></div>
+          </div>
+          <div class="chip">
+            <div class="chip-top"><span>台积电</span><span class="mono">TSM</span></div>
+            <div class="chip-val mono $flat">$348.11 <small class="flat">5日 -2.5%</small></div>
+          </div></div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-h"><h2>📅 近期硬事件雷区日历</h2><span>提前5天亮红灯</span></div>
+    <div class="ev-list">
+                <div class="ev-item amber">
+                  <div class="ev-head">
+                    <span class="mono">2027-01-01（4天后）</span>
+                    <span class="ev-syms mono">ALL,SNDK,MU,INTC</span>
+                  </div>
+                  <div class="ev-title">美国 S.6088 芯片出口管制法案签署/自动生效大限（国会已全票通过）</div>
+                  <div class="ev-act">美股元旦休市；注：设备与盟友对齐条款(MATCH Act)有150天细则窗口，并非当日全面断供，但需防节后中美反制跳空，禁止满杠杆隔夜</div>
+                </div>
+                <div class="ev-item amber">
+                  <div class="ev-head">
+                    <span class="mono">2027-01-02（5天后）</span>
+                    <span class="ev-syms mono">TSLA,TQQQ</span>
+                  </div>
+                  <div class="ev-title">特斯拉 TSLA 2026年Q4全球交付量公布（预计1/2盘前）</div>
+                  <div class="ev-act">检验汽车主业托底与储能Megapack增速，高估值(400x+ PE)下交付不及预期易急砸</div>
+                </div>
+                <div class="ev-item amber">
+                  <div class="ev-head">
+                    <span class="mono">2027-01-03（6天后）</span>
+                    <span class="ev-syms mono">ALL,TQQQ,GOOGL,META</span>
+                  </div>
+                  <div class="ev-title">美国第 120 届新国会宣誓就职（2026中期选举后两党权力格局落地）</div>
+                  <div class="ev-act">紧盯两党预算/减税/债务上限与科技监管表态，若引发美债拍卖承压立刻降杠杆</div>
+                </div>
+                <div class="ev-item amber">
+                  <div class="ev-head">
+                    <span class="mono">2027-01-05（8天后）</span>
+                    <span class="ev-syms mono">ANT,INTC,DELL,MU</span>
+                  </div>
+                  <div class="ev-title">ANT 第二波 3.03 亿股解禁 + CES 2027 INTC/AMD 发布会 + 英伟达黄仁勋专场</div>
+                  <div class="ev-act">ANT 严禁追高防解禁砸盘；INTC 看 Nova Lake 节点摊牌；DELL/MU 紧盯黄仁勋对 Vera Rubin 交付与 Neocloud 所有权口径</div>
+                </div>
+                <div class="ev-item red">
+                  <div class="ev-head">
+                    <span class="mono">2027-01-08（11天后）</span>
+                    <span class="ev-syms mono">ALL,SNDK,MU,DELL</span>
+                  </div>
+                  <div class="ev-title">美国 12 月非农就业 + 三星电子 Q4 业绩预告 + 台积电 12 月营收公布</div>
+                  <div class="ev-act">三重重磅叠加：非农定美债是否破5.15%、三星定存储/HBM4口径、台积电定Q4算力景气，绝不重仓拿 2x ETF（SNDQ/SNXX）过夜赌波动</div>
+                </div>
+                <div class="ev-item amber">
+                  <div class="ev-head">
+                    <span class="mono">2027-01-11（14天后）</span>
+                    <span class="ev-syms mono">AAPL,TQQQ</span>
+                  </div>
+                  <div class="ev-title">美国最高法院 Apple v. Epic Games 口头辩论</div>
+                  <div class="ev-act">苹果高毛利服务抽成风险，36倍估值防大法官鹰派提问杀跌</div>
+                </div>
+                <div class="ev-item red">
+                  <div class="ev-head">
+                    <span class="mono">2027-01-13（16天后）</span>
+                    <span class="ev-syms mono">ALL,TQQQ,SNDK,MU</span>
+                  </div>
+                  <div class="ev-title">美国 12 月 CPI 通胀数据（21:30 北京时间）</div>
+                  <div class="ev-act">直接决定美债是否冲破 5.15%，数据前严控全部杠杆仓位</div>
+                </div>
+                <div class="ev-item red">
+                  <div class="ev-head">
+                    <span class="mono">2027-01-14（17天后）</span>
+                    <span class="ev-syms mono">ALL,SNDK,MU,INTC</span>
+                  </div>
+                  <div class="ev-title">台积电 TSMC Q4 2026 法说会（14:00 台北时间）</div>
+                  <div class="ev-act">全球 AI 算力 2027 CapEx 总锚，直接定调芯片股 1 月主方向</div>
+                </div>
+                <div class="ev-item amber">
+                  <div class="ev-head">
+                    <span class="mono">2027-01-15（18天后）</span>
+                    <span class="ev-syms mono">AAPL,DELL,SNDK,MU</span>
+                  </div>
+                  <div class="ev-title">美国 Section 232 半导体 25% 关税生效一周年 &amp; 豁免政策审查窗口</div>
+                  <div class="ev-act">一旦收紧消费电子或数据中心最终用途豁免，直接重创苹果与戴尔毛利</div>
+                </div>
+                <div class="ev-item amber">
+                  <div class="ev-head">
+                    <span class="mono">2027-01-19（22天后）</span>
+                    <span class="ev-syms mono">ANT,META</span>
+                  </div>
+                  <div class="ev-title">ANT 第三波 3.53 亿股解禁（注：META Class C 分红股已暂缓）</div>
+                  <div class="ev-act">ANT 连续供给洪峰，勿抢反弹接飞刀</div>
+                </div></div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-h"><h2>📈 历史信号胜率复盘库</h2><span>已记录 1 日 / 26 条</span></div>
+    <table>
+      <thead><tr><th>标的</th><th>记录</th><th>1日后均值</th><th>5日后均值</th></tr></thead>
+      <tbody><tr><td class='mono'><b>AAPL</b></td><td class='mono'>1</td><td class='mono'>0次 / 待次日</td><td class='mono'>0次 / 待5日</td></tr><tr><td class='mono'><b>ANT</b></td><td class='mono'>1</td><td class='mono'>0次 / 待次日</td><td class='mono'>0次 / 待5日</td></tr><tr><td class='mono'><b>DELL</b></td><td class='mono'>1</td><td class='mono'>0次 / 待次日</td><td class='mono'>0次 / 待5日</td></tr><tr><td class='mono'><b>GOOGL</b></td><td class='mono'>1</td><td class='mono'>0次 / 待次日</td><td class='mono'>0次 / 待5日</td></tr><tr><td class='mono'><b>INTC</b></td><td class='mono'>1</td><td class='mono'>0次 / 待次日</td><td class='mono'>0次 / 待5日</td></tr><tr><td class='mono'><b>META</b></td><td class='mono'>1</td><td class='mono'>0次 / 待次日</td><td class='mono'>0次 / 待5日</td></tr><tr><td class='mono'><b>MU</b></td><td class='mono'>1</td><td class='mono'>0次 / 待次日</td><td class='mono'>0次 / 待5日</td></tr><tr><td class='mono'><b>SNDK</b></td><td class='mono'>1</td><td class='mono'>0次 / 待次日</td><td class='mono'>0次 / 待5日</td></tr><tr><td class='mono'><b>SPCX</b></td><td class='mono'>1</td><td class='mono'>0次 / 待次日</td><td class='mono'>0次 / 待5日</td></tr><tr><td class='mono'><b>TQQQ</b></td><td class='mono'>1</td><td class='mono'>0次 / 待次日</td><td class='mono'>0次 / 待5日</td></tr><tr><td class='mono'><b>TSLA</b></td><td class='mono'>1</td><td class='mono'>0次 / 待次日</td><td class='mono'>0次 / 待5日</td></tr></tbody>
+    </table>
+  </section>
+
+  <footer>公开看板严格不含个人持仓金额与股数 · 仅作投研纪律参考，不构成投资建议</footer>
+</div>
+<script>
+document.querySelectorAll('#tabs .tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#tabs .tab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const f = btn.dataset.f;
+    document.querySelectorAll('#cards .scard').forEach(c => {
+      const t = c.dataset.tier;
+      const show = (f === 'all') || (f === 'red' && t === 'red') || (f === 'focus' && (t === 'green' || t === 'amber')) || (f === 'neutral' && t === 'neutral');
+      c.style.display = show ? 'flex' : 'none';
+    });
+  });
+});
+</script>
+</body>
+</html>
